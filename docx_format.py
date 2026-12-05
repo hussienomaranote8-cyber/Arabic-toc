@@ -103,6 +103,22 @@ def set_rpr_font(rpr, font):
     _insert_ordered(rpr, el, RPR_ORDER)
 
 
+def set_rpr_rtl(rpr):
+    """اتجاه الـ run: RTL صريح في النمط، مش موروث."""
+    if rpr.find(w("rtl")) is None:
+        _insert_ordered(rpr, etree.Element(w("rtl")), RPR_ORDER)
+
+
+def set_ppr_rtl(ppr):
+    """اتجاه الفقرة RTL صريح في النمط (والفقرة الـ bidi بتتحاذى يمين افتراضيًا).
+
+    مش بنحط jc صريح: في الفقرات اللي عندها ind سالب (زي عناوين الفصول)
+    بعض المحرّكات بتقلب معنى right في فقرة bidi وتطلع النص على الشمال.
+    """
+    if ppr.find(w("bidi")) is None:
+        _insert_ordered(ppr, etree.Element(w("bidi")), PPR_ORDER)
+
+
 def set_rpr_heading_look(rpr, color):
     """العناوين: لون كحلي غامق + تسطير مفرد."""
     _set_child(rpr, "color", {"val": color}, RPR_ORDER)
@@ -252,6 +268,11 @@ def format_part(xml_bytes, info, opts, stats):
                 if szcs is not None and szcs.get(w("val")) in BODY_SIZES_TO_CLEAR:
                     rpr.remove(szcs)
                     stats["size_cleared"] += 1
+        if kind == "body" and not any(a.tag == w("tbl") for a in p.iterancestors()):
+            jc = p.find(w("pPr") + "/" + w("jc"))
+            if jc is not None and jc.get(w("val")) == "left":
+                jc.set(w("val"), "right")
+                stats["align_fixed"] += 1
         if kind not in ("heading", "figure"):
             before = len(etree.tostring(p))
             clear_line_spacing(p)
@@ -286,14 +307,18 @@ def format_styles(xml_bytes, opts, stats):
         if sid == "Normal" or is_heading or sid in ("NoSpacing", "NormalWeb"):
             rpr = get_or_add(st, "rPr", STYLE_ORDER)
             set_rpr_font(rpr, opts.font)
+            set_rpr_rtl(rpr)
             if sid == "Normal":
                 set_rpr_size(rpr, body_half)
                 ppr = get_or_add(st, "pPr", STYLE_ORDER)
                 _set_child(ppr, "spacing", {"line": line, "lineRule": "auto"}, PPR_ORDER)
+                set_ppr_rtl(ppr)
                 stats["style_normal"] += 1
             elif is_heading:
                 set_rpr_size(rpr, head_half)
                 set_rpr_heading_look(rpr, opts.heading_color)
+                ppr = get_or_add(st, "pPr", STYLE_ORDER)
+                set_ppr_rtl(ppr)
                 ppr = st.find(w("pPr"))
                 if ppr is not None:
                     sp = ppr.find(w("spacing"))
@@ -314,7 +339,7 @@ def format_docx(src, dst, font="Arial", body_pt=14, heading_pt=16, line_spacing=
     opts = argparse.Namespace(font=font, body_pt=body_pt, heading_pt=heading_pt,
                               line_spacing=line_spacing, heading_color=heading_color)
     stats = {k: 0 for k in ("styles_defaults", "style_normal", "style_heading", "font_cleared",
-                            "size_cleared", "spacing_cleared", "look_cleared", "protected")}
+                            "size_cleared", "spacing_cleared", "look_cleared", "align_fixed", "protected")}
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
     tmpdir = tempfile.mkdtemp()
     tmp_dst = os.path.join(tmpdir, os.path.basename(dst))

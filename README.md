@@ -33,6 +33,7 @@ python arabic_toc.py book.pdf -o out                       # PDF (اكتشاف �
 - النص: **Arial 14**
 - العناوين (أنماط Heading): **Arial 16**، لون كحلي غامق **#1F3864**، وتسطير مفرد
 - تباعد الأسطر: **1.25**
+- الاتجاه: **RTL** صريح على النمط (`bidi` للفقرة و`rtl` للـ run)، والمحاذاة يمين (الفقرات المتوسّطة/الجاهزة بتفضل زي ما هي)
 
 ```
 python arabic_toc.py thesis.docx -o out --format-only          # النسخة المنسّقة بس

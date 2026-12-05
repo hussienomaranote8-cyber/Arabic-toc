@@ -1,7 +1,7 @@
-/* arabic-toc (browser): تنسيق ملف Word — Arial 14 للنص، Arial 16 للعناوين (كحلي غامق ومسطّر)، تباعد 1.25.
+/* arabic-toc (browser): تنسيق ملف Word — Arial 14 للنص، Arial 16 للعناوين (كحلي غامق ومسطّر)، تباعد 1.25، واتجاه RTL صريح.
    بيشتغل جوه المتصفح بالكامل. الملف الأصلي ما بيتغيّرش؛ بيتكتب ملف جديد.
    نفس قواعد docx_format.py: بنظبط الأنماط (Normal + العناوين) وبنشيل التنسيق
-   المباشر اللي بيمنع الوراثة، من غير ما نلمس النص أو البنية أو الاتجاه. */
+   المباشر اللي بيمنع الوراثة، من غير ما نلمس النص أو البنية. */
 (function (root) {
   "use strict";
 
@@ -75,6 +75,10 @@
     var el = makeEl(doc, "rFonts");
     ["ascii", "hAnsi", "cs", "eastAsia"].forEach(function (a) { wset(el, a, font); });
     insertOrdered(rpr, el, RPR_ORDER);
+  }
+  function setRtl(doc, rpr, ppr) {
+    if (rpr && !wget(rpr, "rtl")) insertOrdered(rpr, makeEl(doc, "rtl"), RPR_ORDER);
+    if (ppr && !wget(ppr, "bidi")) insertOrdered(ppr, makeEl(doc, "bidi"), PPR_ORDER);
   }
   function setHeadingLook(doc, rpr, color) {
     setChild(doc, rpr, "color", { val: color }, RPR_ORDER);
@@ -236,6 +240,16 @@
         kind = "figure";  /* فقرة فيها صورة: الكابشن بيلتف حوالينها، فنسيب المقاس والتباعد */
       }
       walkRuns(p, kind);
+      if (kind === "body") {
+        var inTbl = false;
+        for (var a = p.parentNode; a && a.nodeType === 1; a = a.parentNode) {
+          if (a.namespaceURI === W && a.localName === "tbl") { inTbl = true; break; }
+        }
+        if (!inTbl) {
+          var jc = wpath(p, "pPr/jc");
+          if (jc && wattr(jc, "val") === "left") { wset(jc, "val", "right"); stats.align = (stats.align || 0) + 1; }
+        }
+      }
       if (kind !== "heading" && kind !== "figure" && clearLineSpacing(p)) stats.spacing++;
     }
 
@@ -279,10 +293,14 @@
         var ppr = wget(st, "pPr");
         if (!ppr) { ppr = makeEl(doc, "pPr"); insertOrdered(st, ppr, STYLE_ORDER); }
         setChild(doc, ppr, "spacing", { line: line, lineRule: "auto" }, PPR_ORDER);
+        setRtl(doc, rpr, ppr);
         stats.normalStyle++;
       } else if (isHead) {
         setSize(doc, rpr, headHalf);
         setHeadingLook(doc, rpr, opts.headingColor);
+        var pprH0 = wget(st, "pPr");
+        if (!pprH0) { pprH0 = makeEl(doc, "pPr"); insertOrdered(st, pprH0, STYLE_ORDER); }
+        setRtl(doc, rpr, pprH0);
         var pprH = wget(st, "pPr");
         var spH = pprH ? wget(pprH, "spacing") : null;
         if (spH) { wset(spH, "line", line); wset(spH, "lineRule", "auto"); }
@@ -294,7 +312,7 @@
   async function formatDocxBytes(bytes, opts) {
     var zip = await JSZip.loadAsync(bytes);
     if (!zip.file("word/styles.xml")) throw new Error("الملف مش .docx سليم: مفيش word/styles.xml");
-    var stats = { font: 0, size: 0, spacing: 0, look: 0, protected: 0, normalStyle: 0, headingStyle: 0 };
+    var stats = { font: 0, size: 0, spacing: 0, look: 0, align: 0, protected: 0, normalStyle: 0, headingStyle: 0 };
 
     var stylesText = await zip.file("word/styles.xml").async("string");
     var stylesDoc = parseXml(stylesText);
