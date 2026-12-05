@@ -43,11 +43,20 @@
       const buf = await file.arrayBuffer();
       let heads, how, pages = null, missing = 0, noPages = false;
       let fmt = null, fmtErr = null;
-      if (ext === "docx" && $("doFormat").checked && window.DOCXFMT) {
-        setStatus("جاري تنسيق نسخة من الملف...");
+      const wantFmt = $("doFormat").checked, wantTbl = $("doTables").checked, wantTash = $("doTashkeel").checked;
+      if (ext === "docx" && (wantFmt || wantTbl || wantTash) && window.DOCXFMT) {
+        setStatus("جاري تعديل نسخة من الملف...");
         try {
-          const res = await DOCXFMT.formatDocxBytes(new Uint8Array(buf.slice(0)), { font: "Arial", bodyPt: 14, headingPt: 16, line: 1.25, headingColor: "1F3864" });
-          fmt = res.bytes; state.fmtStats = res.stats;
+          let bytes = new Uint8Array(buf.slice(0));
+          if (wantFmt) {
+            const res = await DOCXFMT.formatDocxBytes(bytes, { font: "Arial", bodyPt: 14, headingPt: 16, line: 1.25, headingColor: "1F3864" });
+            bytes = res.bytes; state.fmtStats = res.stats;
+          }
+          if (wantTbl || wantTash) {
+            const res2 = await DOCXPOLISH.polishDocxBytes(bytes, { tables: wantTbl, tashkeel: wantTash });
+            bytes = res2.bytes; state.polishStats = res2.stats;
+          } else state.polishStats = null;
+          fmt = bytes;
         } catch (e) { console.error(e); fmtErr = e; }
       }
       if (ext === "docx") {
@@ -69,13 +78,20 @@
       if (ext === "docx") heads = TOC.cleanHeadings(heads.filter(([l]) => l <= opts.maxLevel));
       if (!heads.length) return fail("ما لقيتش عناوين. استخدم أنماط Heading في Word أو عناوين تبدأ بـ (الفصل/المبحث/المطلب) أو ترقيم 1.1");
       const numbered = TOC.number(heads);
-      state.rows = numbered.map(([lvl, num, text], i) => ({ lvl, num, text, page: pages ? pages[i] : null }));
+      const tash = $("doTashkeel").checked ? DOCXPOLISH.stripTashkeel : (s => s);
+      state.rows = numbered.map(([lvl, num, text], i) => ({ lvl, num, text: tash(text), page: pages ? pages[i] : null }));
       state.opts = Object.assign(opts, { noPages });
       state.fmt = fmt;
       if (fmt) $("dlFormatted").classList.remove("hidden");
       state.base = file.name.replace(/\.[^.]+$/, "");
       render(how, missing, noPages);
-      if (fmtErr) { const n = document.createElement("div"); n.className = "note warn"; n.textContent = "التنسيق ما نجحش: " + (fmtErr.message || fmtErr) + ". الفهرس طلع عادي."; $("notes").appendChild(n); }
+      if (state.polishStats && fmt) {
+        const ps = state.polishStats, parts = [];
+        if ($("doTables").checked) parts.push("جداول اتنسقت: " + ps.tables);
+        if ($("doTashkeel").checked) parts.push("علامات تشكيل اتشالت: " + ps.tashkeel);
+        const n = document.createElement("div"); n.className = "note"; n.textContent = parts.join(" | "); $("notes").appendChild(n);
+      }
+      if (fmtErr) { const n = document.createElement("div"); n.className = "note warn"; n.textContent = "التعديل ما نجحش: " + (fmtErr.message || fmtErr) + ". الفهرس طلع عادي."; $("notes").appendChild(n); }
       setStatus("");
     } catch (e) {
       console.error(e);

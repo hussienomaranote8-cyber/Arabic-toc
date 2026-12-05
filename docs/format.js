@@ -347,5 +347,8 @@
   }
 
 
-  root.DOCXFMT = { formatDocxBytes: formatDocxBytes };
+  root.DOCXFMT = { formatDocxBytes: formatDocxBytes,
+    util: { wget: wget, wattr: wattr, wset: wset, makeEl: makeEl, insertOrdered: insertOrdered, setChild: setChild,
+            parseXml: parseXml, serialize: serialize, runProtected: runProtected, RPR_ORDER: RPR_ORDER,
+            PPR_ORDER: PPR_ORDER, CONTENT_PART: CONTENT_PART } };
 })(window);
