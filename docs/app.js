@@ -46,7 +46,7 @@
       if (ext === "docx" && $("doFormat").checked && window.DOCXFMT) {
         setStatus("جاري تنسيق نسخة من الملف...");
         try {
-          const res = await DOCXFMT.formatDocxBytes(new Uint8Array(buf.slice(0)), { font: "Arial", bodyPt: 14, headingPt: 16, line: 1.25 });
+          const res = await DOCXFMT.formatDocxBytes(new Uint8Array(buf.slice(0)), { font: "Arial", bodyPt: 14, headingPt: 16, line: 1.25, headingColor: "1F3864" });
           fmt = res.bytes; state.fmtStats = res.stats;
         } catch (e) { console.error(e); fmtErr = e; }
       }

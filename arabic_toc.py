@@ -254,6 +254,7 @@ def main():
     ap.add_argument("--body-pt", type=float, default=14, help="مقاس نص النسخة المنسّقة (افتراضي 14)")
     ap.add_argument("--heading-pt", type=float, default=16, help="مقاس عناوين النسخة المنسّقة (افتراضي 16)")
     ap.add_argument("--line-spacing", type=float, default=1.25, help="تباعد الأسطر (افتراضي 1.25)")
+    ap.add_argument("--heading-color", default="1F3864", help="لون العناوين hex (افتراضي 1F3864 كحلي غامق)")
     a = ap.parse_args()
     global STRIP_ORDINALS
     STRIP_ORDINALS = a.strip_ordinals
@@ -269,7 +270,8 @@ def main():
         if format_docx_file is None:
             sys.exit("مفيش docx_format.py جنب arabic_toc.py")
         out_formatted = os.path.join(a.outdir, base + "_formatted.docx")
-        st = format_docx_file(src, out_formatted, a.format_font, a.body_pt, a.heading_pt, a.line_spacing)
+        st = format_docx_file(src, out_formatted, a.format_font, a.body_pt, a.heading_pt,
+                              a.line_spacing, a.heading_color)
         print(f"نسخة منسّقة: {out_formatted}")
         print(f"  خطوط اتشالت من الـ runs: {st['font_cleared']} | مقاسات ورثت من النمط: {st['size_cleared']} "
               f"| فقرات اتظبط تباعدها: {st['spacing_cleared']} | معادلات/رموز محمية: {st['protected']}")

@@ -103,6 +103,12 @@ def set_rpr_font(rpr, font):
     _insert_ordered(rpr, el, RPR_ORDER)
 
 
+def set_rpr_heading_look(rpr, color):
+    """العناوين: لون كحلي غامق + تسطير مفرد."""
+    _set_child(rpr, "color", {"val": color}, RPR_ORDER)
+    _set_child(rpr, "u", {"val": "single"}, RPR_ORDER)
+
+
 def set_rpr_size(rpr, half_points):
     _set_child(rpr, "sz", {"val": half_points}, RPR_ORDER)
     _set_child(rpr, "szCs", {"val": half_points}, RPR_ORDER)
@@ -234,6 +240,11 @@ def format_part(xml_bytes, info, opts, stats):
                     if el is not None:
                         rpr.remove(el)
                         stats["size_cleared"] += 1
+                for tag in ("color", "u"):
+                    el = rpr.find(w(tag))
+                    if el is not None:
+                        rpr.remove(el)
+                        stats["look_cleared"] += 1
             else:
                 if sz is not None and sz.get(w("val")) in BODY_SIZES_TO_CLEAR:
                     rpr.remove(sz)
@@ -282,6 +293,7 @@ def format_styles(xml_bytes, opts, stats):
                 stats["style_normal"] += 1
             elif is_heading:
                 set_rpr_size(rpr, head_half)
+                set_rpr_heading_look(rpr, opts.heading_color)
                 ppr = st.find(w("pPr"))
                 if ppr is not None:
                     sp = ppr.find(w("spacing"))
@@ -292,15 +304,17 @@ def format_styles(xml_bytes, opts, stats):
     return _serialize(root)
 
 
-def format_docx(src, dst, font="Arial", body_pt=14, heading_pt=16, line_spacing=1.25):
+def format_docx(src, dst, font="Arial", body_pt=14, heading_pt=16, line_spacing=1.25,
+                heading_color="1F3864"):
     """يكتب نسخة منسّقة جديدة في dst. الملف الأصلي ما بيتعدلش."""
     src = os.path.abspath(src)
     dst = os.path.abspath(dst)
     if src == dst:
         raise SystemExit("ممنوع نكتب فوق الملف الأصلي. اختار اسم ملف تاني.")
-    opts = argparse.Namespace(font=font, body_pt=body_pt, heading_pt=heading_pt, line_spacing=line_spacing)
+    opts = argparse.Namespace(font=font, body_pt=body_pt, heading_pt=heading_pt,
+                              line_spacing=line_spacing, heading_color=heading_color)
     stats = {k: 0 for k in ("styles_defaults", "style_normal", "style_heading", "font_cleared",
-                            "size_cleared", "spacing_cleared", "protected")}
+                            "size_cleared", "spacing_cleared", "look_cleared", "protected")}
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
     tmpdir = tempfile.mkdtemp()
     tmp_dst = os.path.join(tmpdir, os.path.basename(dst))
@@ -344,9 +358,10 @@ def main():
         sys.exit("الملف لازم يكون .docx")
     dst = a.output or os.path.join(os.path.dirname(src),
                                    os.path.splitext(os.path.basename(src))[0] + "_formatted.docx")
-    st = format_docx(src, dst, a.font, a.body_pt, a.heading_pt, a.line_spacing)
+    st = format_docx(src, dst, a.font, a.body_pt, a.heading_pt, a.line_spacing, a.heading_color)
     print(f"خطوط اتشالت من الـ runs: {st['font_cleared']} | مقاسات اتحولت للوراثة: {st['size_cleared']} "
-          f"| فقرات اتشال منها تباعد صريح: {st['spacing_cleared']} | runs محمية (معادلات/رموز): {st['protected']}")
+          f"| فقرات اتشال منها تباعد صريح: {st['spacing_cleared']} | ألوان/تسطير اتشال من عناوين: {st['look_cleared']} "
+          f"| runs محمية (معادلات/رموز): {st['protected']}")
     print(dst)
 
 

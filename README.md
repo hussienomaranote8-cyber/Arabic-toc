@@ -31,14 +31,14 @@ python arabic_toc.py book.pdf -o out                       # PDF (اكتشاف �
 خطوة تانية جنب الفهرس: بتكتب **نسخة جديدة** من الملف بخط وتباعد موحّدين، والملف الأصلي ما بيتغيّرش.
 
 - النص: **Arial 14**
-- العناوين (أنماط Heading): **Arial 16**
+- العناوين (أنماط Heading): **Arial 16**، لون كحلي غامق **#1F3864**، وتسطير مفرد
 - تباعد الأسطر: **1.25**
 
 ```
 python arabic_toc.py thesis.docx -o out --format-only          # النسخة المنسّقة بس
 python arabic_toc.py thesis.docx -o out --format               # الفهرس + النسخة المنسّقة
 python docx_format.py thesis.docx -o out/thesis_formatted.docx # أداة التنسيق لوحدها
-python docx_format.py thesis.docx --font Arial --body-pt 14 --heading-pt 16 --line-spacing 1.25
+python docx_format.py thesis.docx --font Arial --body-pt 14 --heading-pt 16 --line-spacing 1.25 --heading-color 1F3864
 ```
 
 **اللي بيتغيّر:** نمط النص (Normal) وأنماط العناوين، والتنسيق المباشر اللي بيمنع الوراثة: خط أو مقاس متحدد على الـ run، وتباعد سطر متحدد على الفقرة.

@@ -1,4 +1,4 @@
-/* arabic-toc (browser): تنسيق ملف Word — Arial 14 للنص، Arial 16 للعناوين، تباعد 1.25.
+/* arabic-toc (browser): تنسيق ملف Word — Arial 14 للنص، Arial 16 للعناوين (كحلي غامق ومسطّر)، تباعد 1.25.
    بيشتغل جوه المتصفح بالكامل. الملف الأصلي ما بيتغيّرش؛ بيتكتب ملف جديد.
    نفس قواعد docx_format.py: بنظبط الأنماط (Normal + العناوين) وبنشيل التنسيق
    المباشر اللي بيمنع الوراثة، من غير ما نلمس النص أو البنية أو الاتجاه. */
@@ -75,6 +75,10 @@
     var el = makeEl(doc, "rFonts");
     ["ascii", "hAnsi", "cs", "eastAsia"].forEach(function (a) { wset(el, a, font); });
     insertOrdered(rpr, el, RPR_ORDER);
+  }
+  function setHeadingLook(doc, rpr, color) {
+    setChild(doc, rpr, "color", { val: color }, RPR_ORDER);
+    setChild(doc, rpr, "u", { val: "single" }, RPR_ORDER);
   }
   function setSize(doc, rpr, half) {
     setChild(doc, rpr, "sz", { val: half }, RPR_ORDER);
@@ -207,6 +211,10 @@
       if (kind === "heading") {
         if (sz) { rpr.removeChild(sz); stats.size++; }
         if (szcs) { rpr.removeChild(szcs); stats.size++; }
+        ["color", "u"].forEach(function (tag) {
+          var el = wget(rpr, tag);
+          if (el) { rpr.removeChild(el); stats.look = (stats.look || 0) + 1; }
+        });
       } else {
         if (sz && BODY_SIZES[wattr(sz, "val")]) { rpr.removeChild(sz); stats.size++; }
         if (szcs && BODY_SIZES[wattr(szcs, "val")]) { rpr.removeChild(szcs); stats.size++; }
@@ -274,6 +282,7 @@
         stats.normalStyle++;
       } else if (isHead) {
         setSize(doc, rpr, headHalf);
+        setHeadingLook(doc, rpr, opts.headingColor);
         var pprH = wget(st, "pPr");
         var spH = pprH ? wget(pprH, "spacing") : null;
         if (spH) { wset(spH, "line", line); wset(spH, "lineRule", "auto"); }
@@ -285,7 +294,7 @@
   async function formatDocxBytes(bytes, opts) {
     var zip = await JSZip.loadAsync(bytes);
     if (!zip.file("word/styles.xml")) throw new Error("الملف مش .docx سليم: مفيش word/styles.xml");
-    var stats = { font: 0, size: 0, spacing: 0, protected: 0, normalStyle: 0, headingStyle: 0 };
+    var stats = { font: 0, size: 0, spacing: 0, look: 0, protected: 0, normalStyle: 0, headingStyle: 0 };
 
     var stylesText = await zip.file("word/styles.xml").async("string");
     var stylesDoc = parseXml(stylesText);
