@@ -119,6 +119,8 @@
   }
   function serialize(doc, original) {
     var xml = new XMLSerializer().serializeToString(doc);
+    /* Chrome بيحط تعريف <?xml ?> بنفسه؛ لو سيبناه هيتكرر مع اللي بنضيفه تحت وWord يرفض الملف */
+    xml = xml.replace(/^\s*<\?xml[^>]*\?>\s*/, "");
     xml = mergeRootNs(original, xml);
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xml;
   }
