@@ -1,7 +1,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
-  const state = { rows: null, base: "toc", opts: null };
+  const state = { rows: null, base: "toc", opts: null, fmt: null };
 
   function setStatus(msg) { $("status").textContent = msg; }
   function fail(msg) { $("result").classList.add("hidden"); setStatus(msg); }
@@ -31,6 +31,8 @@
 
   async function handle(file) {
     $("result").classList.add("hidden");
+    state.fmt = null;
+    $("dlFormatted").classList.add("hidden");
     const ext = (file.name.split(".").pop() || "").toLowerCase();
     const opts = {
       strip: $("stripOrd").checked, arDigits: $("arDigits").checked,
@@ -40,6 +42,14 @@
     try {
       const buf = await file.arrayBuffer();
       let heads, how, pages = null, missing = 0, noPages = false;
+      let fmt = null, fmtErr = null;
+      if (ext === "docx" && $("doFormat").checked && window.DOCXFMT) {
+        setStatus("جاري تنسيق نسخة من الملف...");
+        try {
+          const res = await DOCXFMT.formatDocxBytes(new Uint8Array(buf.slice(0)), { font: "Arial", bodyPt: 14, headingPt: 16, line: 1.25 });
+          fmt = res.bytes; state.fmtStats = res.stats;
+        } catch (e) { console.error(e); fmtErr = e; }
+      }
       if (ext === "docx") {
         const zip = await JSZip.loadAsync(buf);
         const dx = zip.file("word/document.xml");
@@ -61,8 +71,11 @@
       const numbered = TOC.number(heads);
       state.rows = numbered.map(([lvl, num, text], i) => ({ lvl, num, text, page: pages ? pages[i] : null }));
       state.opts = Object.assign(opts, { noPages });
+      state.fmt = fmt;
+      if (fmt) $("dlFormatted").classList.remove("hidden");
       state.base = file.name.replace(/\.[^.]+$/, "");
       render(how, missing, noPages);
+      if (fmtErr) { const n = document.createElement("div"); n.className = "note warn"; n.textContent = "التنسيق ما نجحش: " + (fmtErr.message || fmtErr) + ". الفهرس طلع عادي."; $("notes").appendChild(n); }
       setStatus("");
     } catch (e) {
       console.error(e);
@@ -100,6 +113,10 @@
   }
   $("dlDocx").onclick = async () => save(await TOC.buildDocx(state.rows, state.opts), state.base + "_toc.docx");
   $("dlMd").onclick = () => save(new Blob([TOC.buildMarkdown(state.rows, state.opts)], { type: "text/markdown;charset=utf-8" }), state.base + "_toc.md");
+  $("dlFormatted").onclick = () => {
+    if (!state.fmt) return;
+    save(new Blob([state.fmt], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }), state.base + "_formatted.docx");
+  };
   $("dlTxt").onclick = () => save(new Blob([TOC.buildText(state.rows, state.opts)], { type: "text/plain;charset=utf-8" }), state.base + "_toc.txt");
 
   $("file").addEventListener("change", e => { if (e.target.files[0]) handle(e.target.files[0]); });

@@ -8,6 +8,11 @@ from docx.oxml.ns import qn
 from docx.shared import Pt, Cm
 import pymupdf
 
+try:
+    from docx_format import format_docx as format_docx_file
+except ImportError:  # الملف في نفس المجلد
+    format_docx_file = None
+
 AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
 CHAPTER = re.compile(r"^\s*(الفصل|الباب)\s+\S+")
 SECTION = re.compile(r"^\s*(المبحث)\s+\S+")
@@ -241,6 +246,14 @@ def main():
     ap.add_argument("--arabic-digits", action="store_true", help="أرقام هندية ١٢٣ بدل 123")
     ap.add_argument("--strip-ordinals", action="store_true", help="يشيل (أولا: / ثانيا:) من بداية العناوين لأن الترقيم الآلي يغني عنها")
     ap.add_argument("--font", default="Noto Naskh Arabic")
+    ap.add_argument("--format", action="store_true",
+                    help="يكتب كمان نسخة منسّقة من الملف: Arial 14 للنص، Arial 16 للعناوين، تباعد 1.25")
+    ap.add_argument("--format-only", action="store_true",
+                    help="تنسيق الملف بس من غير ما يطلّع فهرس")
+    ap.add_argument("--format-font", default="Arial", help="خط النسخة المنسّقة (افتراضي Arial)")
+    ap.add_argument("--body-pt", type=float, default=14, help="مقاس نص النسخة المنسّقة (افتراضي 14)")
+    ap.add_argument("--heading-pt", type=float, default=16, help="مقاس عناوين النسخة المنسّقة (افتراضي 16)")
+    ap.add_argument("--line-spacing", type=float, default=1.25, help="تباعد الأسطر (افتراضي 1.25)")
     a = ap.parse_args()
     global STRIP_ORDINALS
     STRIP_ORDINALS = a.strip_ordinals
@@ -248,6 +261,21 @@ def main():
     ext = os.path.splitext(src)[1].lower()
     os.makedirs(a.outdir, exist_ok=True)
     base = os.path.splitext(os.path.basename(src))[0]
+
+    # التنسيق أول حاجة: ملف جديد جنب الأصل، والملف الأصلي ما يتفتحش للكتابة
+    if a.format or a.format_only:
+        if ext != ".docx":
+            sys.exit("التنسيق بيشتغل على .docx بس")
+        if format_docx_file is None:
+            sys.exit("مفيش docx_format.py جنب arabic_toc.py")
+        out_formatted = os.path.join(a.outdir, base + "_formatted.docx")
+        st = format_docx_file(src, out_formatted, a.format_font, a.body_pt, a.heading_pt, a.line_spacing)
+        print(f"نسخة منسّقة: {out_formatted}")
+        print(f"  خطوط اتشالت من الـ runs: {st['font_cleared']} | مقاسات ورثت من النمط: {st['size_cleared']} "
+              f"| فقرات اتظبط تباعدها: {st['spacing_cleared']} | معادلات/رموز محمية: {st['protected']}")
+        if a.format_only:
+            return
+
     tmp = tempfile.mkdtemp()
     try:
         if ext == ".docx":
